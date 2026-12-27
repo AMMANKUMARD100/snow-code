@@ -614,26 +614,30 @@ def initiate_gateway_payment(
         risk_cat = "Critical"
 
     # 7. Protected Pay Decision Engine
-    #    - Critical fraud & velocity checks ALWAYS route to 1-hour gateway.
-    #    - Verified bill payments bypass the ordinary 1-hour gateway and process IMMEDIATELY
-    #      (hard limits: max_single_transaction, daily_limit, PIN & critical checks still enforced).
-    #    - Standard payments use EXISTING Known vs Unknown Recipient Limits.
+    #    - ONLY for verified BILL_PAYMENT: immediate transfer (BILL_FAST_TRACK -> COMPLETED)
+    #      regardless of whether the receiver is KNOWN or UNKNOWN, and without triggering
+    #      the 1-hour gateway. (Demo PIN, bill verification, locked exact amount, registered
+    #      recipient, hard limits, and balance checks are still strictly enforced; AI risk
+    #      score and velocity warnings are still computed and logged.)
+    #    - For all STANDARD (non-bill) payments: Critical fraud, velocity, and EXISTING
+    #      Known vs Unknown Recipient Limits apply unchanged.
     exceeds_applicable_limit = amount > applicable_limit
-    if risk_cat == "Critical":
+    if bill_verified:
+        gateway_mode = "BILL_FAST_TRACK"
+        decision_reason = (
+            f"Verified bill payment of ₹{float(amount):,.2f} to {recipient_classification} recipient — "
+            "processed immediately (immediate transfer applies only to verified bill payments; "
+            f"AI risk logged as {risk_cat} {risk_score:.1f}/100)."
+        )
+    elif risk_cat == "Critical":
         gateway_mode = "ONE_HOUR_GATEWAY"
         decision_reason = (
             f"Critical risk ({risk_score:.1f}/100): forced into 1-hour protected payment gateway "
-            "(saved contacts and verified bills cannot bypass critical fraud checks)."
+            "(saved contacts cannot bypass critical fraud checks)."
         )
     elif velocity["is_suspicious"]:
         gateway_mode = "ONE_HOUR_GATEWAY"
         decision_reason = "Velocity/split-transaction pattern detected — routed to 1-hour protected payment gateway."
-    elif bill_verified:
-        gateway_mode = "BILL_FAST_TRACK"
-        decision_reason = (
-            f"Verified bill payment of ₹{float(amount):,.2f} — processed immediately "
-            "(bypasses 1-hour gateway; hard limits, PIN & critical fraud checks passed)."
-        )
     elif exceeds_applicable_limit:
         gateway_mode = "ONE_HOUR_GATEWAY"
         decision_reason = (

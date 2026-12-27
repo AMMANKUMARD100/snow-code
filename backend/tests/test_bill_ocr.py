@@ -375,3 +375,52 @@ def test_bill_ocr_end_to_end_12_scenarios():
     assert pay["payment_type"] == "BILL_PAYMENT"
     assert pay["gateway_mode"] == "BILL_FAST_TRACK"
     assert pay["status"] == "COMPLETED"
+
+    # Scenario 13: Verified bill payment to UNKNOWN recipient ABOVE low unknown_contact_limit (₹1,000)
+    # must STILL transfer IMMEDIATELY (BILL_FAST_TRACK), whereas a STANDARD payment goes to 1-hour gateway.
+    r_low_lim = client.put(
+        "/api/v1/security/limits",
+        json={
+            "daytime_limit": 25000,
+            "nighttime_limit": 25000,
+            "max_single_transaction": 50000,
+            "known_contact_limit": 25000,
+            "unknown_contact_limit": 1000,
+            "daily_limit": 100000,
+        },
+        headers=sender_hdrs,
+    )
+    assert r_low_lim.status_code == 200, r_low_lim.text
+
+    r_bill_unk = client.post(
+        "/api/v1/gateway/payments/initiate",
+        json={
+            "recipient_phone": unrelated_phone,
+            "amount": 21000,
+            "demo_pin": "2468",
+            "idempotency_key": f"bill-unk-{uuid.uuid4().hex[:8]}",
+            "payment_type": "BILL_PAYMENT",
+            "bill_document_id": b_raj["id"],
+        },
+        headers=sender_hdrs,
+    )
+    assert r_bill_unk.status_code == 201, r_bill_unk.text
+    pay_unk = r_bill_unk.json()
+    assert pay_unk["gateway_mode"] == "BILL_FAST_TRACK"
+    assert pay_unk["status"] == "COMPLETED"
+
+    r_std_unk = client.post(
+        "/api/v1/gateway/payments/initiate",
+        json={
+            "recipient_phone": unrelated_phone,
+            "amount": 5000,
+            "demo_pin": "2468",
+            "idempotency_key": f"std-unk-{uuid.uuid4().hex[:8]}",
+            "payment_type": "STANDARD",
+        },
+        headers=sender_hdrs,
+    )
+    assert r_std_unk.status_code == 201, r_std_unk.text
+    pay_std = r_std_unk.json()
+    assert pay_std["gateway_mode"] == "ONE_HOUR_GATEWAY"
+    assert pay_std["status"] == "PENDING_RELEASE"
