@@ -87,11 +87,32 @@ def simulate_transaction(
             detail="No mock UPI account found. Please create one first.",
         )
 
-    # Enforce user-configured limits
+    recipient = (
+        db.query(Recipient)
+        .filter(Recipient.user_id == user.id, Recipient.upi_id == payload.recipient_upi_id)
+        .first()
+    )
+
+    # Enforce user-configured limits (including separate known/saved vs unknown contact limits)
     limits = (
         db.query(TransactionLimitConfig).filter(TransactionLimitConfig.user_id == user.id).first()
     )
     if limits:
+        if recipient is not None:
+            contact_limit = recipient.custom_limit if recipient.custom_limit is not None else limits.known_contact_limit
+            contact_label = f"saved contact ({recipient.name})" if recipient.custom_limit is not None else "known/saved contact"
+            if payload.amount > contact_limit:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Amount exceeds your {contact_label} limit of ₹{contact_limit}.",
+                )
+        else:
+            if payload.amount > limits.unknown_contact_limit:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Amount exceeds your unknown/unsaved recipient limit of ₹{limits.unknown_contact_limit}.",
+                )
+
         if payload.amount > limits.max_single_transaction:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -113,11 +134,6 @@ def simulate_transaction(
             detail="Insufficient mock UPI balance for this simulated transaction.",
         )
 
-    recipient = (
-        db.query(Recipient)
-        .filter(Recipient.user_id == user.id, Recipient.upi_id == payload.recipient_upi_id)
-        .first()
-    )
     recipient_name = (
         recipient.name
         if recipient

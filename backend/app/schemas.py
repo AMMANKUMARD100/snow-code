@@ -164,6 +164,7 @@ class RecipientCreateRequest(BaseModel):
     upi_id: str = Field(..., min_length=5, max_length=100)
     nickname: Optional[str] = Field(default=None, max_length=60)
     is_trusted: bool = False
+    custom_limit: Optional[Decimal] = Field(default=None, gt=0, le=Decimal("500000.00"))
     notes: Optional[str] = Field(default=None, max_length=255)
 
     @field_validator("upi_id")
@@ -180,6 +181,7 @@ class RecipientUpdateRequest(BaseModel):
     upi_id: Optional[str] = Field(default=None, min_length=5, max_length=100)
     nickname: Optional[str] = Field(default=None, max_length=60)
     is_trusted: Optional[bool] = None
+    custom_limit: Optional[Decimal] = Field(default=None, gt=0, le=Decimal("500000.00"))
     notes: Optional[str] = Field(default=None, max_length=255)
 
     @field_validator("upi_id")
@@ -202,6 +204,7 @@ class RecipientResponse(BaseModel):
     nickname: Optional[str] = None
     is_trusted: bool
     trust_marked_at: Optional[datetime] = None
+    custom_limit: Optional[Decimal] = None
     notes: Optional[str] = None
     created_at: datetime
     updated_at: datetime
@@ -215,6 +218,8 @@ class TransactionLimitUpdateRequest(BaseModel):
     daytime_limit: Decimal = Field(..., gt=0, le=Decimal("500000.00"))
     nighttime_limit: Decimal = Field(..., gt=0, le=Decimal("200000.00"))
     max_single_transaction: Decimal = Field(..., gt=0, le=Decimal("200000.00"))
+    known_contact_limit: Optional[Decimal] = Field(default=None, gt=0, le=Decimal("500000.00"))
+    unknown_contact_limit: Optional[Decimal] = Field(default=None, gt=0, le=Decimal("200000.00"))
     daytime_start_hour: int = Field(default=6, ge=0, le=23)
     daytime_end_hour: int = Field(default=22, ge=0, le=23)
 
@@ -234,6 +239,8 @@ class TransactionLimitResponse(BaseModel):
     daytime_limit: Decimal
     nighttime_limit: Decimal
     max_single_transaction: Decimal
+    known_contact_limit: Decimal
+    unknown_contact_limit: Decimal
     daytime_start_hour: int
     daytime_end_hour: int
     updated_at: datetime

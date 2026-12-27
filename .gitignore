@@ -8,9 +8,9 @@ venv/
 *.sqlite3
 .env
 
-# ML artifacts
-backend/ml_models/*.joblib
-ml_models/*.joblib
+# ML artifacts (pretrained ONNX model auto-downloads from Hugging Face on startup)
+backend/ml_models/
+ml_models/
 
 # Node / Frontend
 node_modules/

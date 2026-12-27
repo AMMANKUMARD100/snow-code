@@ -82,6 +82,8 @@ def _register_and_seed_user(email: str, phone: str):
             "daytime_limit": 80000.00,
             "nighttime_limit": 40000.00,
             "max_single_transaction": 50000.00,
+            "known_contact_limit": 50000.00,
+            "unknown_contact_limit": 35000.00,
             "daytime_start_hour": 6,
             "daytime_end_hour": 22,
         },

@@ -9,10 +9,12 @@ export const RecipientsView: React.FC = () => {
   const [name, setName] = useState('');
   const [upiId, setUpiId] = useState('');
   const [nickname, setNickname] = useState('');
+  const [customLimit, setCustomLimit] = useState('');
   const [isTrusted, setIsTrusted] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editNickname, setEditNickname] = useState('');
+  const [editCustomLimit, setEditCustomLimit] = useState('');
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const loadRecipients = async () => {
@@ -37,10 +39,12 @@ export const RecipientsView: React.FC = () => {
         upi_id: upiId,
         nickname: nickname || undefined,
         is_trusted: isTrusted,
+        custom_limit: customLimit ? Number(customLimit) : null,
       });
       setName('');
       setUpiId('');
       setNickname('');
+      setCustomLimit('');
       setIsTrusted(false);
       setMsg({ type: 'success', text: 'Recipient saved.' });
       await loadRecipients();
@@ -70,7 +74,11 @@ export const RecipientsView: React.FC = () => {
 
   const handleSaveEdit = async (id: string) => {
     try {
-      await api.updateRecipient(id, { name: editName, nickname: editNickname });
+      await api.updateRecipient(id, {
+        name: editName,
+        nickname: editNickname,
+        custom_limit: editCustomLimit ? Number(editCustomLimit) : null,
+      });
       setEditingId(null);
       await loadRecipients();
     } catch (err: unknown) {
@@ -135,6 +143,17 @@ export const RecipientsView: React.FC = () => {
                 onChange={(e) => setNickname(e.target.value)}
               />
             </div>
+            <div className="form-group">
+              <label>Custom Per-Contact Transaction Limit (₹, Optional)</label>
+              <input
+                className="input"
+                type="number"
+                min="1"
+                placeholder="Uses global Known Contact limit if blank"
+                value={customLimit}
+                onChange={(e) => setCustomLimit(e.target.value)}
+              />
+            </div>
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, fontSize: '0.86rem' }}>
               <input
                 type="checkbox"
@@ -181,6 +200,14 @@ export const RecipientsView: React.FC = () => {
                         onChange={(e) => setEditNickname(e.target.value)}
                         placeholder="Nickname"
                       />
+                      <input
+                        className="input"
+                        type="number"
+                        min="1"
+                        value={editCustomLimit}
+                        onChange={(e) => setEditCustomLimit(e.target.value)}
+                        placeholder="Custom Limit (₹, optional)"
+                      />
                       <div style={{ display: 'flex', gap: 8 }}>
                         <button
                           className="btn btn-primary btn-sm"
@@ -209,6 +236,9 @@ export const RecipientsView: React.FC = () => {
                         </div>
                         <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                           {rec.upi_id} {rec.nickname ? `• ${rec.nickname}` : ''}
+                          {rec.custom_limit
+                            ? ` • Limit: ₹${Number(rec.custom_limit).toLocaleString('en-IN')}`
+                            : ' • Uses Known Contact limit'}
                         </div>
                       </div>
                       <div style={{ display: 'flex', gap: 6 }}>
@@ -225,6 +255,7 @@ export const RecipientsView: React.FC = () => {
                             setEditingId(rec.id);
                             setEditName(rec.name);
                             setEditNickname(rec.nickname || '');
+                            setEditCustomLimit(rec.custom_limit ? String(rec.custom_limit) : '');
                           }}
                           title="Edit"
                         >

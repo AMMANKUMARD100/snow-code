@@ -125,7 +125,7 @@ def test_full_module1_flow():
     assert pin_ok.status_code == 200
     assert pin_ok.json()["verified"] is True
 
-    # 6. Transaction Limits
+    # 6. Transaction Limits (including separate known vs unknown contact limits)
     lim_res = client.put(
         "/api/v1/security/limits",
         headers=_auth_headers(token),
@@ -133,12 +133,30 @@ def test_full_module1_flow():
             "daytime_limit": 30000.00,
             "nighttime_limit": 5000.00,
             "max_single_transaction": 4000.00,
+            "known_contact_limit": 10000.00,
+            "unknown_contact_limit": 1000.00,
             "daytime_start_hour": 6,
             "daytime_end_hour": 22,
         },
     )
     assert lim_res.status_code == 200
     assert float(lim_res.json()["max_single_transaction"]) == 4000.00
+    assert float(lim_res.json()["known_contact_limit"]) == 10000.00
+    assert float(lim_res.json()["unknown_contact_limit"]) == 1000.00
+
+    # Payment to unknown recipient exceeding unknown_contact_limit (₹1,000) fails
+    unknown_fail = client.post(
+        "/api/v1/transactions/simulate",
+        headers=_auth_headers(token),
+        json={
+            "recipient_upi_id": "stranger@kavachupi",
+            "amount": 1500.00,
+            "note": "Over unknown limit",
+            "demo_pin": "2468",
+        },
+    )
+    assert unknown_fail.status_code == 400
+    assert "unknown" in unknown_fail.json()["detail"].lower()
 
     # 7. Simulated Transaction: Exceeding single limit fails
     txn_fail = client.post(

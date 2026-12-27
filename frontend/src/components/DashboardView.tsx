@@ -114,6 +114,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ data, onNavigate }
                         <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
                           {txn.recipient_upi_id}
                         </div>
+                        <div style={{ fontSize: '0.7rem', color: 'var(--primary-dark)', fontFamily: 'monospace' }}>
+                          ID: {txn.id}
+                        </div>
                       </td>
                       <td style={{ fontWeight: 600 }}>₹{Number(txn.amount).toLocaleString('en-IN')}</td>
                       <td>

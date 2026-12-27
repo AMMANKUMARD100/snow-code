@@ -53,6 +53,7 @@ def add_recipient(
         nickname=payload.nickname.strip() if payload.nickname else None,
         is_trusted=payload.is_trusted,
         trust_marked_at=datetime.now(timezone.utc) if payload.is_trusted else None,
+        custom_limit=payload.custom_limit,
         notes=payload.notes.strip() if payload.notes else None,
     )
     db.add(recipient)
@@ -112,6 +113,8 @@ def update_recipient(
     if payload.is_trusted is not None:
         recipient.is_trusted = payload.is_trusted
         recipient.trust_marked_at = datetime.now(timezone.utc) if payload.is_trusted else None
+    if "custom_limit" in payload.model_fields_set:
+        recipient.custom_limit = payload.custom_limit
 
     log_security_event(
         db=db,

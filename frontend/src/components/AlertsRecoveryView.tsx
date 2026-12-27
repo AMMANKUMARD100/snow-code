@@ -9,7 +9,7 @@ import {
   Phone,
 } from 'lucide-react';
 import { api } from '../api';
-import type { UserProfile } from '../types';
+import type { Transaction, UserProfile } from '../types';
 
 interface AlertsRecoveryViewProps {
   user: UserProfile;
@@ -48,6 +48,7 @@ export const AlertsRecoveryView: React.FC<AlertsRecoveryViewProps> = ({ user, on
     sms_enabled: false,
     push_enabled: true,
   });
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
 
   // Golden Hour reporting form
   const [refId, setRefId] = useState('');
@@ -60,14 +61,16 @@ export const AlertsRecoveryView: React.FC<AlertsRecoveryViewProps> = ({ user, on
 
   const loadAll = async () => {
     try {
-      const [al, rp, pf] = await Promise.all([
+      const [al, rp, pf, txns] = await Promise.all([
         api.listAlerts(),
         api.listFraudReports(),
         api.getNotificationPrefs(),
+        api.listTransactions(),
       ]);
       setAlerts(al);
       setReports(rp);
       setPrefs(pf);
+      setTransactions(txns);
     } catch {
       // handled silently
     }
@@ -239,9 +242,34 @@ export const AlertsRecoveryView: React.FC<AlertsRecoveryViewProps> = ({ user, on
           </div>
 
           <form onSubmit={handleCreateReport}>
+            {transactions.length > 0 && (
+              <div className="form-group">
+                <label>Quick Select from Transaction History</label>
+                <select
+                  className="input"
+                  value=""
+                  onChange={(e) => {
+                    const found = transactions.find((t) => t.id === e.target.value);
+                    if (found) {
+                      setRefId(found.id);
+                      setRecUpi(found.recipient_upi_id);
+                      setRecName(found.recipient_name);
+                      setAmount(String(found.amount));
+                    }
+                  }}
+                >
+                  <option value="">-- Choose a transaction to auto-fill --</option>
+                  {transactions.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.id.slice(0, 8)}... • {t.recipient_name} • ₹{Number(t.amount).toLocaleString('en-IN')}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="form-group">
               <label>Transaction Reference ID</label>
-              <input className="input" value={refId} onChange={(e) => setRefId(e.target.value)} required />
+              <input className="input" placeholder="Paste or select a Transaction ID" value={refId} onChange={(e) => setRefId(e.target.value)} required />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <div className="form-group">

@@ -120,6 +120,7 @@ export const api = {
     upi_id: string;
     nickname?: string;
     is_trusted: boolean;
+    custom_limit?: number | null;
     notes?: string;
   }) =>
     request<Recipient>('/api/v1/recipients', {
@@ -128,7 +129,14 @@ export const api = {
     }),
   updateRecipient: (
     id: string,
-    body: { name?: string; upi_id?: string; nickname?: string; is_trusted?: boolean; notes?: string }
+    body: {
+      name?: string;
+      upi_id?: string;
+      nickname?: string;
+      is_trusted?: boolean;
+      custom_limit?: number | null;
+      notes?: string;
+    }
   ) =>
     request<Recipient>(`/api/v1/recipients/${id}`, {
       method: 'PUT',
@@ -158,6 +166,8 @@ export const api = {
     daytime_limit: number;
     nighttime_limit: number;
     max_single_transaction: number;
+    known_contact_limit: number;
+    unknown_contact_limit: number;
     daytime_start_hour: number;
     daytime_end_hour: number;
   }) =>
@@ -192,7 +202,69 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
-  // Module 4: Scam & Device Threat Detection
+  // Module 4: Pretrained Hugging Face Kavach Scam Classifier (ONNX)
+  getScamModelHealth: () =>
+    request<{
+      status: string;
+      model_loaded: boolean;
+      model_name: string;
+      framework: string;
+      decision_threshold: number;
+      max_tokens: number;
+      supported_languages_claimed: string[];
+      load_time_ms?: number | null;
+      load_error?: string | null;
+    }>('/api/scam-detection/health'),
+  analyzeScamMessage: (body: {
+    message: string;
+    channel?: 'sms' | 'whatsapp' | 'payment_request' | 'other';
+  }) =>
+    request<{
+      classification: 'SCAM' | 'LEGITIMATE' | 'UNCERTAIN';
+      raw_model_label: 'SCAM' | 'LEGITIMATE';
+      scam_probability: number;
+      scam_probability_percent: number;
+      legitimate_probability: number;
+      confidence_score: number;
+      confidence_percent: number;
+      probability_calibration_note: string;
+      decision_threshold: number;
+      risk_level: 'Low' | 'Medium' | 'High' | 'Critical';
+      suspicious_phrases: string[];
+      contextual_rule_matches: {
+        category: string;
+        label: string;
+        severity: string;
+        matched_phrases: string[];
+        explanation: string;
+      }[];
+      explanation: string;
+      recommended_action: string;
+      redacted_preview: string;
+      threat_indicators_emitted: string[];
+      auto_block_payment: boolean;
+      model_name: string;
+      framework: string;
+      token_count: number;
+      inference_latency_ms: number;
+      privacy_note: string;
+    }>('/api/scam-detection/analyze', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  getScamScanHistory: () =>
+    request<
+      {
+        id: string;
+        scam_probability: number;
+        risk_classification: string;
+        detected_categories: string[];
+        recommended_action: string;
+        created_at: string;
+      }[]
+    >('/api/scam-detection/history'),
+
+  // Module 4: Scam & Device Threat Detection (legacy scan kept for compatibility)
   scanScamMessage: (message: string) =>
     request<{
       scam_probability: number;

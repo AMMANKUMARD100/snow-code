@@ -155,6 +155,10 @@ def update_transaction_limits(
     config.daytime_limit = payload.daytime_limit
     config.nighttime_limit = payload.nighttime_limit
     config.max_single_transaction = payload.max_single_transaction
+    if payload.known_contact_limit is not None:
+        config.known_contact_limit = payload.known_contact_limit
+    if payload.unknown_contact_limit is not None:
+        config.unknown_contact_limit = payload.unknown_contact_limit
     config.daytime_start_hour = payload.daytime_start_hour
     config.daytime_end_hour = payload.daytime_end_hour
 
@@ -163,8 +167,9 @@ def update_transaction_limits(
         user_id=user.id,
         event_type="LIMITS_UPDATED",
         description=(
-            f"Updated limits: Day={payload.daytime_limit}, "
-            f"Night={payload.nighttime_limit}, MaxSingle={payload.max_single_transaction}."
+            f"Updated limits: Day={payload.daytime_limit}, Night={payload.nighttime_limit}, "
+            f"MaxSingle={payload.max_single_transaction}, "
+            f"KnownContact={config.known_contact_limit}, UnknownContact={config.unknown_contact_limit}."
         ),
         ip_address=get_client_ip(request),
         status_label="success",

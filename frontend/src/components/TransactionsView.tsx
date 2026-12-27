@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Send, CheckCircle2, History } from 'lucide-react';
+import { Send, CheckCircle2, History, Copy, Check } from 'lucide-react';
 import { api } from '../api';
 import type { Recipient, Transaction } from '../types';
 
@@ -13,6 +13,17 @@ export const TransactionsView: React.FC = () => {
   const [demoPin, setDemoPin] = useState('');
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const handleCopyId = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 2000);
+    } catch {
+      // clipboard unavailable
+    }
+  };
 
   const loadData = async () => {
     try {
@@ -33,7 +44,7 @@ export const TransactionsView: React.FC = () => {
     setMsg(null);
     setLoading(true);
     try {
-      await api.simulateTransaction({
+      const created = await api.simulateTransaction({
         recipient_upi_id: recipientUpi,
         recipient_name: recipientName || undefined,
         amount: Number(amount),
@@ -43,7 +54,10 @@ export const TransactionsView: React.FC = () => {
       setAmount('');
       setNote('');
       setDemoPin('');
-      setMsg({ type: 'success', text: 'Simulated transaction authorized and completed!' });
+      setMsg({
+        type: 'success',
+        text: `Simulated transaction completed! Transaction ID: ${created.id}`,
+      });
       await loadData();
     } catch (err: unknown) {
       setMsg({ type: 'error', text: err instanceof Error ? err.message : 'Transaction failed' });
@@ -170,6 +184,7 @@ export const TransactionsView: React.FC = () => {
               <table>
                 <thead>
                   <tr>
+                    <th>Transaction ID</th>
                     <th>Recipient</th>
                     <th>Amount</th>
                     <th>Status</th>
@@ -179,6 +194,31 @@ export const TransactionsView: React.FC = () => {
                 <tbody>
                   {transactions.map((txn) => (
                     <tr key={txn.id}>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <code
+                            style={{
+                              fontSize: '0.74rem',
+                              background: 'var(--bg-subtle)',
+                              padding: '2px 6px',
+                              borderRadius: 6,
+                              color: 'var(--primary-dark)',
+                            }}
+                            title={txn.id}
+                          >
+                            {txn.id.slice(0, 8)}...
+                          </code>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm"
+                            style={{ padding: '2px 6px' }}
+                            onClick={() => handleCopyId(txn.id)}
+                            title="Copy full Transaction ID"
+                          >
+                            {copiedId === txn.id ? <Check size={12} color="var(--success)" /> : <Copy size={12} />}
+                          </button>
+                        </div>
+                      </td>
                       <td>
                         <div style={{ fontWeight: 600 }}>{txn.recipient_name}</div>
                         <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>

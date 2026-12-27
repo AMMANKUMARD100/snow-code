@@ -43,6 +43,17 @@ kavachupi/
 2. **Module 2 — AI Behaviour Analysis Engine** (`docs/MODULE_2_BEHAVIOUR_ENGINE.md`)
 3. **Module 3 — Intelligent Transaction Security** (`docs/MODULE_3_TRANSACTION_SECURITY.md`)
 4. **Module 4 — Scam & Device Threat Detection** (`docs/MODULE_4_SCAM_AND_DEVICE_THREATS.md`)
+   - Powered by pretrained Hugging Face ONNX model **[`shravan37/kavach-scam-classifier`](https://huggingface.co/shravan37/kavach-scam-classifier)** (`kavach.int8.onnx` + `sentencepiece.bpe.model`, XLM-R tokenization, max 128 tokens, decision threshold `0.35`).
+   - API endpoints:
+     - `POST /api/scam-detection/analyze`
+     - `GET /api/scam-detection/health`
+     - `GET /api/scam-detection/history`
+   - Environment settings (`.env`):
+     - `SCAM_MODEL_REPO_ID=shravan37/kavach-scam-classifier`
+     - `SCAM_MODEL_DIR=` (optional local folder containing `kavach.int8.onnx` & `sentencepiece.bpe.model`)
+     - `SCAM_MODEL_THRESHOLD=0.35`
+     - `SCAM_AUTO_DOWNLOAD=true`
+   - Run evaluation script: `.\.venv\Scripts\python.exe scripts\evaluate_scam_model.py`
 5. **Module 5 — Alerts, Recovery & Admin Dashboard** (real-time alerts with cancel action, simulated account freeze, Golden Hour `1930` / `cybercrime.gov.in` reporting assistant, user analytics, and RBAC-protected admin dashboard).
 
 ---

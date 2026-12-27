@@ -35,6 +35,7 @@ export interface Recipient {
   nickname?: string | null;
   is_trusted: boolean;
   trust_marked_at?: string | null;
+  custom_limit?: string | null;
   notes?: string | null;
   created_at: string;
   updated_at: string;
@@ -45,6 +46,8 @@ export interface TransactionLimitConfig {
   daytime_limit: string;
   nighttime_limit: string;
   max_single_transaction: string;
+  known_contact_limit: string;
+  unknown_contact_limit: string;
   daytime_start_hour: number;
   daytime_end_hour: number;
   updated_at: string;

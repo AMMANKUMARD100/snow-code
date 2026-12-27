@@ -21,6 +21,13 @@ class Settings(BaseSettings):
 
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # Module 4: Pretrained Hugging Face Kavach Scam Classifier (ONNX Runtime)
+    SCAM_MODEL_REPO_ID: str = "shravan37/kavach-scam-classifier"
+    SCAM_MODEL_DIR: str = ""  # Optional local override directory containing kavach.int8.onnx & sentencepiece.bpe.model
+    SCAM_MODEL_THRESHOLD: float = 0.35
+    SCAM_MAX_MESSAGE_LENGTH: int = 2000
+    SCAM_AUTO_DOWNLOAD: bool = True
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

@@ -29,6 +29,8 @@ export const SecurityView: React.FC<SecurityViewProps> = ({ user, onUserRefresh 
   const [dayLimit, setDayLimit] = useState('50000');
   const [nightLimit, setNightLimit] = useState('10000');
   const [singleLimit, setSingleLimit] = useState('20000');
+  const [knownContactLimit, setKnownContactLimit] = useState('50000');
+  const [unknownContactLimit, setUnknownContactLimit] = useState('10000');
   const [dayStart, setDayStart] = useState('6');
   const [dayEnd, setDayEnd] = useState('22');
 
@@ -54,6 +56,8 @@ export const SecurityView: React.FC<SecurityViewProps> = ({ user, onUserRefresh 
       setDayLimit(String(lim.daytime_limit));
       setNightLimit(String(lim.nighttime_limit));
       setSingleLimit(String(lim.max_single_transaction));
+      setKnownContactLimit(String(lim.known_contact_limit ?? 50000));
+      setUnknownContactLimit(String(lim.unknown_contact_limit ?? 10000));
       setDayStart(String(lim.daytime_start_hour));
       setDayEnd(String(lim.daytime_end_hour));
       setDevices(devs);
@@ -103,6 +107,8 @@ export const SecurityView: React.FC<SecurityViewProps> = ({ user, onUserRefresh 
         daytime_limit: Number(dayLimit),
         nighttime_limit: Number(nightLimit),
         max_single_transaction: Number(singleLimit),
+        known_contact_limit: Number(knownContactLimit),
+        unknown_contact_limit: Number(unknownContactLimit),
         daytime_start_hour: Number(dayStart),
         daytime_end_hour: Number(dayEnd),
       });
@@ -256,6 +262,30 @@ export const SecurityView: React.FC<SecurityViewProps> = ({ user, onUserRefresh 
                   onChange={(e) => setSingleLimit(e.target.value)}
                   required
                 />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <div className="form-group">
+                  <label>Known / Saved Contact Limit (₹)</label>
+                  <input
+                    className="input"
+                    type="number"
+                    min="1"
+                    value={knownContactLimit}
+                    onChange={(e) => setKnownContactLimit(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Unknown Recipient Limit (₹)</label>
+                  <input
+                    className="input"
+                    type="number"
+                    min="1"
+                    value={unknownContactLimit}
+                    onChange={(e) => setUnknownContactLimit(e.target.value)}
+                    required
+                  />
+                </div>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
                 <div className="form-group">

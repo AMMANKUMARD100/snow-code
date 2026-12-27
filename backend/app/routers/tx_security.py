@@ -250,15 +250,25 @@ def initiate_secured_transaction(
         actor="system",
     )
 
-    # Time-based limits check
+    # Time-based & contact-based limits check
     limits = db.query(TransactionLimitConfig).filter(TransactionLimitConfig.user_id == user.id).first()
     exceeds_limit = False
     limit_message = ""
     if limits:
-        if payload.amount > limits.max_single_transaction:
+        if recipient is not None:
+            contact_limit = recipient.custom_limit if recipient.custom_limit is not None else limits.known_contact_limit
+            contact_label = f"saved contact ({recipient.name})" if recipient.custom_limit is not None else "known/saved contact"
+            if payload.amount > contact_limit:
+                exceeds_limit = True
+                limit_message = f"Amount exceeds {contact_label} limit of ₹{contact_limit}."
+        elif not is_verified_biller and payload.amount > limits.unknown_contact_limit:
+            exceeds_limit = True
+            limit_message = f"Amount exceeds unknown/unsaved recipient limit of ₹{limits.unknown_contact_limit}."
+
+        if not exceeds_limit and payload.amount > limits.max_single_transaction:
             exceeds_limit = True
             limit_message = f"Amount exceeds single transaction limit of ₹{limits.max_single_transaction}."
-        else:
+        elif not exceeds_limit:
             is_day = _is_daytime(cand_time.hour, limits.daytime_start_hour, limits.daytime_end_hour)
             ceiling = limits.daytime_limit if is_day else limits.nighttime_limit
             window = "daytime" if is_day else "night-time"
