@@ -55,6 +55,12 @@ kavachupi/
      - `SCAM_AUTO_DOWNLOAD=true`
    - Run evaluation script: `.\.venv\Scripts\python.exe scripts\evaluate_scam_model.py`
 5. **Module 5 — Alerts, Recovery & Admin Dashboard** (real-time alerts with cancel action, simulated account freeze, Golden Hour `1930` / `cybercrime.gov.in` reporting assistant, user analytics, and RBAC-protected admin dashboard).
+6. **Upgrade — Registered Recipient Lookup, 1-Hour Protected Gateway, AI Bill Payment & Live SSE** (`FEATURE_PRESERVATION.md`):
+   - **Registered Recipient Lookup**: `GET /api/v1/gateway/lookup?phone=...` (rate-limited, masked phone, verified account name).
+   - **Saved Contact Fast-Track**: Saved & verified ≤ `₹10,000` → `IMMEDIATE`; `> ₹10,000` or unsaved → `ONE_HOUR_GATEWAY` (`PENDING_RELEASE`, 60-min server-side `release_at`). Never bypasses Demo PIN, hard limits, daily ceiling, velocity checks, or critical fraud checks.
+   - **Fraud Complaint & Admin Resolution**: `POST /api/v1/gateway/payments/{id}/complaint` freezes release immediately (`COMPLAINT_PENDING`); admins resolve via `POST /api/v1/admin/gateway/complaints/{complaint_id}/resolve` (`VERIFY_AND_REVERSE` or `REJECT_AND_RESUME`).
+   - **AI Bill Payment**: `POST /api/v1/gateway/bills/verify` validates Mod-36 GSTIN checksum, duplicates, recipient match, manipulation markers, and handwritten routing (`VERIFIED` / `NEEDS_MANUAL_REVIEW` / `REJECTED`).
+   - **Real-Time SSE Updates**: `GET /api/v1/events/stream?token=...` updates balances, countdowns, alerts, and complaint statuses with zero `window.location.reload()`.
 
 ---
 

@@ -49,7 +49,7 @@ class User(Base):
 
     # Relationships
     upi_accounts = relationship("MockUpiAccount", back_populates="user", cascade="all, delete-orphan")
-    recipients = relationship("Recipient", back_populates="user", cascade="all, delete-orphan")
+    recipients = relationship("Recipient", back_populates="user", foreign_keys="Recipient.user_id", cascade="all, delete-orphan")
     limit_config = relationship(
         "TransactionLimitConfig", back_populates="user", uselist=False, cascade="all, delete-orphan"
     )
@@ -116,11 +116,12 @@ class Recipient(Base):
     is_trusted = Column(Boolean, default=False, nullable=False)
     trust_marked_at = Column(DateTime(timezone=True), nullable=True)
     custom_limit = Column(Numeric(12, 2), nullable=True)
+    registered_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     notes = Column(String(255), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
 
-    user = relationship("User", back_populates="recipients")
+    user = relationship("User", back_populates="recipients", foreign_keys=[user_id])
 
 
 class TransactionLimitConfig(Base):
@@ -132,6 +133,7 @@ class TransactionLimitConfig(Base):
     user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), unique=True, nullable=False)
     daytime_limit = Column(Numeric(12, 2), nullable=False, default=50000.00)
     nighttime_limit = Column(Numeric(12, 2), nullable=False, default=10000.00)
+    daily_limit = Column(Numeric(12, 2), nullable=False, default=100000.00)
     max_single_transaction = Column(Numeric(12, 2), nullable=False, default=20000.00)
     known_contact_limit = Column(Numeric(12, 2), nullable=False, default=50000.00)
     unknown_contact_limit = Column(Numeric(12, 2), nullable=False, default=10000.00)
@@ -462,3 +464,144 @@ class FraudReport(Base):
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
 
     user = relationship("User", back_populates="fraud_reports")
+
+
+# ---------------------------------------------------------------------------
+# Protected Payment Gateway Upgrade (Additive Tables — Preserves All Modules)
+# ---------------------------------------------------------------------------
+
+class BillDocument(Base):
+    """Uploaded printed/handwritten bill document and AI verification result."""
+
+    __tablename__ = "bill_documents"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    recipient_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    filename = Column(String(255), nullable=False)
+    content_type = Column(String(100), nullable=False)
+    source_type = Column(String(30), nullable=False, default="gallery")  # camera, gallery, pdf
+    is_handwritten = Column(Boolean, default=False, nullable=False)
+    file_size_bytes = Column(Integer, nullable=False, default=0)
+    sha256_hash = Column(String(64), nullable=False, index=True)
+
+    # Extracted fields
+    business_name = Column(String(180), nullable=True)
+    customer_name = Column(String(180), nullable=True)
+    gstin = Column(String(20), nullable=True, index=True)
+    business_address = Column(String(300), nullable=True)
+    invoice_number = Column(String(80), nullable=True, index=True)
+    invoice_date = Column(String(40), nullable=True)
+    total_amount = Column(Numeric(12, 2), nullable=True)
+    tax_details = Column(String(255), nullable=True)
+
+    # Verification results
+    verification_status = Column(String(30), nullable=False, default="NEEDS_MANUAL_REVIEW")  # VERIFIED, NEEDS_MANUAL_REVIEW, REJECTED
+    gstin_syntax_valid = Column(Boolean, default=False, nullable=False)
+    gstin_checksum_valid = Column(Boolean, default=False, nullable=False)
+    gstin_authority_verified = Column(Boolean, default=False, nullable=False)
+    is_duplicate = Column(Boolean, default=False, nullable=False)
+    recipient_name_matched = Column(Boolean, default=False, nullable=False)
+    manipulation_suspected = Column(Boolean, default=False, nullable=False)
+    checks_json = Column(Text, nullable=False, default="[]")
+    notes = Column(String(500), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+
+class GatewayPayment(Base):
+    """Protected payment ledger supporting immediate fast-track, 1-hour gateway, and verified bill payments."""
+
+    __tablename__ = "gateway_payments"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    idempotency_key = Column(String(120), unique=True, nullable=False, index=True)
+
+    sender_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    sender_upi_id = Column(String(100), nullable=False)
+    recipient_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    recipient_upi_id = Column(String(100), nullable=False)
+    recipient_verified_name = Column(String(120), nullable=False)
+    recipient_masked_phone = Column(String(30), nullable=False)
+
+    amount = Column(Numeric(12, 2), nullable=False)
+    note = Column(String(255), nullable=True)
+    is_saved_contact = Column(Boolean, default=False, nullable=False)
+    payment_type = Column(String(30), nullable=False, default="STANDARD")  # STANDARD, BILL_PAYMENT
+    bill_document_id = Column(String(36), ForeignKey("bill_documents.id", ondelete="SET NULL"), nullable=True)
+
+    # Processing decision
+    gateway_mode = Column(String(30), nullable=False, default="ONE_HOUR_GATEWAY")  # IMMEDIATE, ONE_HOUR_GATEWAY, BILL_FAST_TRACK
+    status = Column(String(30), nullable=False, default="PENDING_RELEASE", index=True)  # PENDING_RELEASE, COMPLAINT_PENDING, COMPLETED, REVERSED, REJECTED
+    release_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    released_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Risk & auth snapshot
+    risk_score = Column(Numeric(5, 2), nullable=True)
+    risk_category = Column(String(20), nullable=True)
+    risk_explanations_json = Column(Text, nullable=False, default="[]")
+    velocity_flags_json = Column(Text, nullable=False, default="[]")
+    decision_reason = Column(String(500), nullable=False, default="")
+    demo_pin_verified = Column(Boolean, default=False, nullable=False)
+
+    # Linkage to Module 1 transaction history
+    sender_txn_id = Column(String(36), ForeignKey("transactions.id", ondelete="SET NULL"), nullable=True)
+
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class GatewayComplaint(Base):
+    """Fraud complaint filed against a pending protected gateway payment."""
+
+    __tablename__ = "gateway_complaints"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    gateway_payment_id = Column(
+        String(36), ForeignKey("gateway_payments.id", ondelete="CASCADE"), unique=True, nullable=False, index=True
+    )
+    complainant_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    category = Column(String(80), nullable=False)
+    description = Column(String(1000), nullable=False)
+    evidence_note = Column(String(500), nullable=True)
+    status = Column(String(30), nullable=False, default="COMPLAINT_PENDING")  # COMPLAINT_PENDING, VERIFIED_REVERSED, REJECTED_RESUMED
+    resolution_note = Column(String(500), nullable=True)
+    resolved_by_admin_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    resolved_at = Column(DateTime(timezone=True), nullable=True)
+
+
+class GatewayReversal(Base):
+    """Immutable reversal ledger entry preventing duplicate refunds."""
+
+    __tablename__ = "gateway_reversals"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    gateway_payment_id = Column(
+        String(36), ForeignKey("gateway_payments.id", ondelete="CASCADE"), unique=True, nullable=False, index=True
+    )
+    complaint_id = Column(
+        String(36), ForeignKey("gateway_complaints.id", ondelete="SET NULL"), nullable=True
+    )
+    sender_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    amount = Column(Numeric(12, 2), nullable=False)
+    reason = Column(String(500), nullable=False)
+    authorized_by_admin_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class GatewayAuditLog(Base):
+    """Immutable audit trail for all gateway ledger, complaint, release, and reversal events."""
+
+    __tablename__ = "gateway_audit_logs"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    gateway_payment_id = Column(
+        String(36), ForeignKey("gateway_payments.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    actor_id = Column(String(36), nullable=True)
+    actor_role = Column(String(30), nullable=False, default="system")
+    event_type = Column(String(60), nullable=False)
+    from_status = Column(String(30), nullable=True)
+    to_status = Column(String(30), nullable=False)
+    details = Column(String(500), nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)

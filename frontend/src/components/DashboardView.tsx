@@ -12,7 +12,7 @@ import type { DashboardSummary } from '../types';
 
 interface DashboardViewProps {
   data: DashboardSummary;
-  onNavigate: (tab: 'dashboard' | 'profile' | 'recipients' | 'security' | 'transactions' | 'scam' | 'alerts' | 'admin') => void;
+  onNavigate: (tab: 'dashboard' | 'profile' | 'recipients' | 'security' | 'gateway' | 'inbox' | 'scam' | 'alerts' | 'admin') => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({ data, onNavigate }) => {
@@ -23,9 +23,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ data, onNavigate }
           <h2>Welcome back, {data.user.full_name}</h2>
           <p>Your KavachUPI identity, mock UPI balance, and security posture at a glance.</p>
         </div>
-        <button className="btn btn-primary" onClick={() => onNavigate('transactions')}>
+        <button className="btn btn-primary" onClick={() => onNavigate('gateway')}>
           <ArrowUpRight size={16} />
-          Simulate Payment
+          Protected Pay
         </button>
       </div>
 
@@ -88,7 +88,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ data, onNavigate }
         <div className="card">
           <div className="card-title" style={{ justifyContent: 'space-between' }}>
             <span>Recent Simulated Transactions</span>
-            <button className="btn btn-secondary btn-sm" onClick={() => onNavigate('transactions')}>
+            <button className="btn btn-secondary btn-sm" onClick={() => onNavigate('gateway')}>
               View All
             </button>
           </div>

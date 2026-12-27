@@ -17,3 +17,5 @@ joblib>=1.4.0
 onnxruntime>=1.19.0
 sentencepiece>=0.2.0
 huggingface_hub>=0.25.0
+pillow>=11.0.0
+rapidocr-onnxruntime>=1.2.3

@@ -8,7 +8,8 @@ import {
   ShieldAlert,
   BellRing,
   BarChart3,
-  ArrowLeftRight,
+  LockKeyhole,
+  Inbox,
   LogOut,
 } from 'lucide-react';
 import { api } from './api';
@@ -18,18 +19,21 @@ import { DashboardView } from './components/DashboardView';
 import { ProfileView } from './components/ProfileView';
 import { RecipientsView } from './components/RecipientsView';
 import { SecurityView } from './components/SecurityView';
-import { TransactionsView } from './components/TransactionsView';
 import { ScamProtectionView } from './components/ScamProtectionView';
 import { AlertsRecoveryView } from './components/AlertsRecoveryView';
 import { AdminDashboardView } from './components/AdminDashboardView';
+import { GatewayPaymentView } from './components/GatewayPaymentView';
+import { RecipientInboxView } from './components/RecipientInboxView';
 
-type Tab = 'dashboard' | 'profile' | 'recipients' | 'transactions' | 'scam' | 'alerts' | 'security' | 'admin';
+type Tab = 'dashboard' | 'profile' | 'recipients' | 'gateway' | 'inbox' | 'scam' | 'alerts' | 'security' | 'admin';
 
 export function App() {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [dashboard, setDashboard] = useState<DashboardSummary | null>(null);
   const [activeTab, setActiveTab] = useState<Tab>('dashboard');
   const [loading, setLoading] = useState(true);
+  const [liveTick, setLiveTick] = useState(0);
+  const [liveConnected, setLiveConnected] = useState(false);
 
   const loadSession = async () => {
     const token = localStorage.getItem('kavach_token');
@@ -53,6 +57,34 @@ export function App() {
   useEffect(() => {
     loadSession();
   }, []);
+
+  // Real-time Server-Sent Events (SSE) subscription — updates state & balances without page reload
+  useEffect(() => {
+    const token = localStorage.getItem('kavach_token');
+    if (!user || !token) {
+      setLiveConnected(false);
+      return;
+    }
+    const base = import.meta.env.VITE_API_BASE_URL || '';
+    const es = new EventSource(`${base}/api/v1/events/stream?token=${encodeURIComponent(token)}`);
+    es.onopen = () => setLiveConnected(true);
+    es.onmessage = (evt) => {
+      try {
+        const parsed = JSON.parse(evt.data);
+        if (parsed.event && parsed.event !== 'connected') {
+          setLiveTick((t) => t + 1);
+          loadSession();
+        }
+      } catch {
+        // ignore keepalive / non-JSON
+      }
+    };
+    es.onerror = () => setLiveConnected(false);
+    return () => {
+      es.close();
+      setLiveConnected(false);
+    };
+  }, [user?.id]);
 
   const handleAuthSuccess = async (auth: AuthTokenResponse) => {
     localStorage.setItem('kavach_token', auth.access_token);
@@ -94,7 +126,8 @@ export function App() {
     { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
     { id: 'profile', label: 'Profile & UPI', icon: <User size={18} /> },
     { id: 'recipients', label: 'Recipients', icon: <Users size={18} /> },
-    { id: 'transactions', label: 'Transactions', icon: <ArrowLeftRight size={18} /> },
+    { id: 'gateway', label: 'Protected Pay', icon: <LockKeyhole size={18} /> },
+    { id: 'inbox', label: 'Inbox', icon: <Inbox size={18} /> },
     { id: 'scam', label: 'Scam Shield', icon: <ShieldAlert size={18} /> },
     { id: 'alerts', label: 'Alerts & 1930', icon: <BellRing size={18} /> },
     { id: 'security', label: 'Security', icon: <Shield size={18} /> },
@@ -110,7 +143,7 @@ export function App() {
           </div>
           <div className="brand-text">
             <h1>KavachUPI</h1>
-            <span>Module 1 • Identity</span>
+            <span>{liveConnected ? 'Live • Protected' : 'Identity & Shield'}</span>
           </div>
         </div>
 
@@ -147,7 +180,10 @@ export function App() {
           />
         )}
         {activeTab === 'recipients' && <RecipientsView />}
-        {activeTab === 'transactions' && <TransactionsView />}
+        {activeTab === 'gateway' && (
+          <GatewayPaymentView onBalanceChanged={loadSession} liveTick={liveTick} />
+        )}
+        {activeTab === 'inbox' && <RecipientInboxView liveTick={liveTick} />}
         {activeTab === 'scam' && <ScamProtectionView />}
         {activeTab === 'alerts' && <AlertsRecoveryView user={user} onRefreshUser={loadSession} />}
         {activeTab === 'security' && <SecurityView user={user} onUserRefresh={loadSession} />}

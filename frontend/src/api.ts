@@ -165,6 +165,7 @@ export const api = {
   updateLimits: (body: {
     daytime_limit: number;
     nighttime_limit: number;
+    daily_limit?: number;
     max_single_transaction: number;
     known_contact_limit: number;
     unknown_contact_limit: number;
@@ -441,4 +442,104 @@ export const api = {
         created_at: string;
       }[];
     }>('/api/v1/admin/dashboard'),
+
+  // Protected Payment Gateway, Recipient Lookup, Bill Verification & Admin Resolution
+  getGatewayLimitStatus: () =>
+    request<{
+      server_local_time: string;
+      server_local_hour: number;
+      window: 'daytime' | 'night-time';
+      active_limit: number;
+      daytime_limit: number;
+      nighttime_limit: number;
+      daytime_start_hour: number;
+      daytime_end_hour: number;
+      max_single_transaction: number;
+      daily_limit: number;
+      used_today: number;
+    }>('/api/v1/gateway/limit-status'),
+  getGatewaySavedContacts: () =>
+    request<
+      {
+        id: string;
+        saved_label: string;
+        nickname?: string | null;
+        upi_id: string;
+        is_trusted: boolean;
+        custom_limit?: number | null;
+        is_registered: boolean;
+        verified_name?: string | null;
+        phone?: string | null;
+        masked_phone?: string | null;
+      }[]
+    >('/api/v1/gateway/saved-contacts'),
+  lookupRecipient: (phone: string) =>
+    request<{
+      registered: boolean;
+      message: string;
+      recipient_id?: string | null;
+      verified_name?: string | null;
+      masked_phone?: string | null;
+      upi_id?: string | null;
+      is_saved_contact: boolean;
+      is_trusted_contact: boolean;
+      custom_limit?: number | null;
+      fast_track_eligible_up_to?: number | null;
+    }>(`/api/v1/gateway/lookup?phone=${encodeURIComponent(phone)}`),
+  initiateGatewayPayment: (body: {
+    recipient_phone: string;
+    amount: number;
+    demo_pin: string;
+    idempotency_key: string;
+    note?: string;
+    payment_type?: 'STANDARD' | 'BILL_PAYMENT';
+    bill_document_id?: string;
+  }) =>
+    request<any>('/api/v1/gateway/payments/initiate', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  listSentGatewayPayments: () => request<any[]>('/api/v1/gateway/payments/sent'),
+  listReceivedGatewayPayments: () => request<any[]>('/api/v1/gateway/payments/received'),
+  releaseDueGatewayPayments: () =>
+    request<{ released_count: number; released: any[] }>('/api/v1/gateway/payments/release-due', {
+      method: 'POST',
+    }),
+  fileGatewayComplaint: (
+    paymentId: string,
+    body: { category: string; description: string; evidence_note?: string }
+  ) =>
+    request<any>(`/api/v1/gateway/payments/${paymentId}/complaint`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  verifyBillUpload: async (formData: FormData) => {
+    const token = getToken();
+    const res = await fetch(`${API_BASE}/api/v1/gateway/bills/verify`, {
+      method: 'POST',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: formData,
+    });
+    if (!res.ok) {
+      let message = `Bill upload failed (${res.status})`;
+      try {
+        const err = await res.json();
+        if (typeof err.detail === 'string') message = err.detail;
+      } catch {
+        // ignore
+      }
+      throw new Error(message);
+    }
+    return res.json();
+  },
+  listBills: () => request<any[]>('/api/v1/gateway/bills'),
+  getAdminGatewayOverview: () => request<any>('/api/v1/admin/gateway/overview'),
+  resolveGatewayComplaint: (
+    complaintId: string,
+    body: { decision: 'VERIFY_AND_REVERSE' | 'REJECT_AND_RESUME'; resolution_note: string }
+  ) =>
+    request<any>(`/api/v1/admin/gateway/complaints/${complaintId}/resolve`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
 };

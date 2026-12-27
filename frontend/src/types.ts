@@ -45,6 +45,7 @@ export interface TransactionLimitConfig {
   id: string;
   daytime_limit: string;
   nighttime_limit: string;
+  daily_limit?: string;
   max_single_transaction: string;
   known_contact_limit: string;
   unknown_contact_limit: string;

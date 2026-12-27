@@ -217,19 +217,12 @@ class RecipientResponse(BaseModel):
 class TransactionLimitUpdateRequest(BaseModel):
     daytime_limit: Decimal = Field(..., gt=0, le=Decimal("500000.00"))
     nighttime_limit: Decimal = Field(..., gt=0, le=Decimal("200000.00"))
+    daily_limit: Optional[Decimal] = Field(default=None, gt=0, le=Decimal("1000000.00"))
     max_single_transaction: Decimal = Field(..., gt=0, le=Decimal("200000.00"))
     known_contact_limit: Optional[Decimal] = Field(default=None, gt=0, le=Decimal("500000.00"))
     unknown_contact_limit: Optional[Decimal] = Field(default=None, gt=0, le=Decimal("200000.00"))
     daytime_start_hour: int = Field(default=6, ge=0, le=23)
     daytime_end_hour: int = Field(default=22, ge=0, le=23)
-
-    @field_validator("max_single_transaction")
-    @classmethod
-    def validate_single_vs_daytime(cls, v: Decimal, info) -> Decimal:
-        daytime = info.data.get("daytime_limit")
-        if daytime is not None and v > daytime:
-            raise ValueError("max_single_transaction cannot exceed daytime_limit.")
-        return v
 
 
 class TransactionLimitResponse(BaseModel):
@@ -238,6 +231,7 @@ class TransactionLimitResponse(BaseModel):
     id: str
     daytime_limit: Decimal
     nighttime_limit: Decimal
+    daily_limit: Decimal
     max_single_transaction: Decimal
     known_contact_limit: Decimal
     unknown_contact_limit: Decimal

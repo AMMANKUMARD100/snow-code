@@ -154,6 +154,8 @@ def update_transaction_limits(
 
     config.daytime_limit = payload.daytime_limit
     config.nighttime_limit = payload.nighttime_limit
+    if payload.daily_limit is not None:
+        config.daily_limit = payload.daily_limit
     config.max_single_transaction = payload.max_single_transaction
     if payload.known_contact_limit is not None:
         config.known_contact_limit = payload.known_contact_limit

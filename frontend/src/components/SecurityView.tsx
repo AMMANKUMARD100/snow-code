@@ -28,6 +28,7 @@ export const SecurityView: React.FC<SecurityViewProps> = ({ user, onUserRefresh 
   const [limits, setLimits] = useState<TransactionLimitConfig | null>(null);
   const [dayLimit, setDayLimit] = useState('50000');
   const [nightLimit, setNightLimit] = useState('10000');
+  const [dailyLimit, setDailyLimit] = useState('100000');
   const [singleLimit, setSingleLimit] = useState('20000');
   const [knownContactLimit, setKnownContactLimit] = useState('50000');
   const [unknownContactLimit, setUnknownContactLimit] = useState('10000');
@@ -55,6 +56,7 @@ export const SecurityView: React.FC<SecurityViewProps> = ({ user, onUserRefresh 
       setLimits(lim);
       setDayLimit(String(lim.daytime_limit));
       setNightLimit(String(lim.nighttime_limit));
+      setDailyLimit(String(lim.daily_limit ?? 100000));
       setSingleLimit(String(lim.max_single_transaction));
       setKnownContactLimit(String(lim.known_contact_limit ?? 50000));
       setUnknownContactLimit(String(lim.unknown_contact_limit ?? 10000));
@@ -106,6 +108,7 @@ export const SecurityView: React.FC<SecurityViewProps> = ({ user, onUserRefresh 
       await api.updateLimits({
         daytime_limit: Number(dayLimit),
         nighttime_limit: Number(nightLimit),
+        daily_limit: Number(dailyLimit),
         max_single_transaction: Number(singleLimit),
         known_contact_limit: Number(knownContactLimit),
         unknown_contact_limit: Number(unknownContactLimit),
@@ -249,6 +252,17 @@ export const SecurityView: React.FC<SecurityViewProps> = ({ user, onUserRefresh 
                   min="1"
                   value={nightLimit}
                   onChange={(e) => setNightLimit(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label>Daily Transaction Ceiling (₹)</label>
+                <input
+                  className="input"
+                  type="number"
+                  min="1"
+                  value={dailyLimit}
+                  onChange={(e) => setDailyLimit(e.target.value)}
                   required
                 />
               </div>
