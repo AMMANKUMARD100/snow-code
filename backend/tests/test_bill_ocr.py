@@ -356,6 +356,7 @@ def test_bill_ocr_end_to_end_12_scenarios():
     assert r11.status_code == 400, r11.text
 
     # Scenario 12: Valid bill payment with exact locked amount ₹20,000 to ABC Electronics
+    # Verified bill payment must bypass the 1-hour gateway and transfer IMMEDIATELY (BILL_FAST_TRACK)
     r12 = client.post(
         "/api/v1/gateway/payments/initiate",
         json={
@@ -372,4 +373,5 @@ def test_bill_ocr_end_to_end_12_scenarios():
     pay = r12.json()
     assert pay["amount"] == 20000.0
     assert pay["payment_type"] == "BILL_PAYMENT"
-    assert pay["status"] in ("COMPLETED", "PENDING_RELEASE")
+    assert pay["gateway_mode"] == "BILL_FAST_TRACK"
+    assert pay["status"] == "COMPLETED"

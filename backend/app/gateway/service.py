@@ -613,7 +613,11 @@ def initiate_gateway_payment(
     else:
         risk_cat = "Critical"
 
-    # 7. Protected Pay Decision Engine using EXISTING Known vs Unknown Recipient Limits
+    # 7. Protected Pay Decision Engine
+    #    - Critical fraud & velocity checks ALWAYS route to 1-hour gateway.
+    #    - Verified bill payments bypass the ordinary 1-hour gateway and process IMMEDIATELY
+    #      (hard limits: max_single_transaction, daily_limit, PIN & critical checks still enforced).
+    #    - Standard payments use EXISTING Known vs Unknown Recipient Limits.
     exceeds_applicable_limit = amount > applicable_limit
     if risk_cat == "Critical":
         gateway_mode = "ONE_HOUR_GATEWAY"
@@ -624,17 +628,17 @@ def initiate_gateway_payment(
     elif velocity["is_suspicious"]:
         gateway_mode = "ONE_HOUR_GATEWAY"
         decision_reason = "Velocity/split-transaction pattern detected — routed to 1-hour protected payment gateway."
+    elif bill_verified:
+        gateway_mode = "BILL_FAST_TRACK"
+        decision_reason = (
+            f"Verified bill payment of ₹{float(amount):,.2f} — processed immediately "
+            "(bypasses 1-hour gateway; hard limits, PIN & critical fraud checks passed)."
+        )
     elif exceeds_applicable_limit:
         gateway_mode = "ONE_HOUR_GATEWAY"
         decision_reason = (
             f"{recipient_classification} recipient payment of ₹{float(amount):,.2f} exceeds your "
             f"{limit_label} of ₹{float(applicable_limit):,.2f} — routed to 1-hour protected payment gateway."
-        )
-    elif bill_verified:
-        gateway_mode = "BILL_FAST_TRACK"
-        decision_reason = (
-            f"Verified business invoice for {recipient_classification} recipient within your "
-            f"{limit_label} (₹{float(applicable_limit):,.2f}) — processed immediately."
         )
     else:
         gateway_mode = "IMMEDIATE"
